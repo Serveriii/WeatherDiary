@@ -3,6 +3,7 @@ import { Timestamp } from "firebase/firestore";
 export interface WeatherEntryType {
   id: string | undefined;
   date: Timestamp;
+  time: Timestamp;
   temperature: number;
   description: string;
   location: string;

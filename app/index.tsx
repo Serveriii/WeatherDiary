@@ -1,14 +1,14 @@
-import { View, Text, ScrollView, Pressable } from "react-native";
-import { useGlobalStyles } from "../styles/globalStyles";
-import { useThemeColors } from "../constants/ThemeColors";
 import { useState } from "react";
-import { Ionicons } from "@expo/vector-icons";
-import CalendarModal from "../components/CalendarModal";
+import { View } from "react-native";
 import { DateData } from "react-native-calendars";
+import CalendarModal from "../components/CalendarModal";
+import Header from "../components/Header";
+import WeatherEntryForm from "../components/WeatherEntryForm";
+import { WeatherEntryType } from "../constants/ObjectTypes";
+import { useGlobalStyles } from "../styles/globalStyles";
 
 export default function Index() {
   const styles = useGlobalStyles();
-  const colors = useThemeColors();
   const [isCalendarVisible, setIsCalendarVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -26,31 +26,15 @@ export default function Index() {
     // You can add navigation or other logic here
   };
 
+  const handleSaveEntries = (entries: WeatherEntryType[]) => {
+    console.log("Saving entries:", entries);
+    // TODO: Implement Firebase save logic here
+  };
+
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.contentContainer}
-      >
-        <View style={styles.rowBetween}>
-          <Text style={styles.heading}>Sääpäiväkirja</Text>
-          <Pressable
-            onPress={() => setIsCalendarVisible(true)}
-            style={{
-              backgroundColor: colors.tint,
-              borderRadius: 8,
-              padding: 12,
-              ...styles.row,
-            }}
-          >
-            <Ionicons
-              name="calendar-outline"
-              size={24}
-              color={colors.buttonText}
-            />
-          </Pressable>
-        </View>
-      </ScrollView>
+      <Header />
+      <WeatherEntryForm onSave={handleSaveEntries} />
 
       <CalendarModal
         visible={isCalendarVisible}

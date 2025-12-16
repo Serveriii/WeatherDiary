@@ -170,7 +170,8 @@ export const useGlobalStyles = () => {
     container: {
       flex: 1,
       backgroundColor: colors.background,
-      padding: Spacing.md,
+      paddingVertical: Spacing.xxl,
+      paddingHorizontal: Spacing.sm,
     } as ViewStyle,
     safeContainer: {
       flex: 1,

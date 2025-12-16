@@ -34,7 +34,7 @@ export const Colors = {
   },
   dark: {
     text: "#FFFFFF",
-    background: "#121212",
+    background: "#151B32FF",
     surface: "#1E1E1E",
     tint: tintColorDark,
     icon: tintColorDark,

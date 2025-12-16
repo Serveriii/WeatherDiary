@@ -1,0 +1,10 @@
+diff --git a/node_modules/react-native-calendars/src/index.ts b/node_modules/react-native-calendars/src/index.ts
+index 3430c63..7d54129 100644
+--- a/node_modules/react-native-calendars/src/index.ts
++++ b/node_modules/react-native-calendars/src/index.ts
+@@ -22,4 +22,4 @@ export type {TimelineListProps, TimelineListRenderItemInfo} from './timeline-lis
+ export {default as CalendarUtils} from './services';
+ export type {DateData, AgendaEntry, AgendaSchedule} from './types';
+ export {default as LocaleConfig} from 'xdate';
+-export {default as Profiler} from './Profiler';
++// export {default as Profiler} from './Profiler'; // Commented out - Profiler file doesn't exist

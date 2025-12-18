@@ -1,6 +1,10 @@
 // Import the functions you need from the SDKs you need
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getFirestore, initializeFirestore } from "firebase/firestore";
+import {
+  Firestore,
+  getFirestore,
+  initializeFirestore,
+} from "firebase/firestore";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -21,12 +25,11 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 //
 // NOTE: During hot reload, Firestore might already be initialized with default
 // options, in which case we fall back to the existing instance.
-let db;
+let db: Firestore;
 try {
   db = initializeFirestore(app, {
     experimentalForceLongPolling: true,
     experimentalAutoDetectLongPolling: true,
-    useFetchStreams: false,
   });
 } catch {
   db = getFirestore(app);

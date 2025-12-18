@@ -3,8 +3,8 @@
  * Colors are defined for both light and dark modes with weather-themed tones.
  */
 
-const tintColorLight = "#2196F3"; // Sky blue
-const tintColorDark = "#64B5F6"; // Light blue
+const tintColorLight = "#F3A321FF"; 
+const tintColorDark = "#051E22FF"; 
 
 export const Colors = {
   light: {
@@ -34,7 +34,7 @@ export const Colors = {
   },
   dark: {
     text: "#FFFFFF",
-    background: "#151B32FF",
+    background: "#252525FF",
     surface: "#1E1E1E",
     tint: tintColorDark,
     icon: tintColorDark,
@@ -43,7 +43,7 @@ export const Colors = {
     button: "#64B5F6",
     buttonText: "#FFFFFF",
     border: "#424242",
-    card: "#1E1E1E",
+    card: tintColorDark,
     cardShadow: "rgba(0, 0, 0, 0.3)",
     // Weather-specific colors
     sunny: "#FFD54F",

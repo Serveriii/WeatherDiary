@@ -17,94 +17,11 @@ import {
 } from "../styles/globalStyles";
 import { FontFamilies } from "../utils/fonts";
 
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
 
 interface LoadingScreenProps {
   onFinish: () => void;
 }
-
-// Snowflake component
-const Snowflake = ({
-  delay,
-  startX,
-  duration,
-}: {
-  delay: number;
-  startX: number;
-  duration: number;
-}) => {
-  const translateY = useRef(new Animated.Value(-50)).current;
-  const translateX = useRef(new Animated.Value(0)).current;
-  const rotate = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    // Create falling animation
-    const fallAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.parallel([
-          Animated.timing(translateY, {
-            toValue: height + 50,
-            duration: duration,
-            useNativeDriver: true,
-          }),
-          Animated.timing(translateX, {
-            toValue: Math.random() * 100 - 50, // Random horizontal drift
-            duration: duration,
-            useNativeDriver: true,
-          }),
-          Animated.timing(rotate, {
-            toValue: 1,
-            duration: duration,
-            useNativeDriver: true,
-          }),
-          Animated.sequence([
-            Animated.timing(opacity, {
-              toValue: 1,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-            Animated.timing(opacity, {
-              toValue: 0.8,
-              duration: duration - 1000,
-              useNativeDriver: true,
-            }),
-            Animated.timing(opacity, {
-              toValue: 0,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-          ]),
-        ]),
-      ])
-    );
-
-    fallAnimation.start();
-
-    return () => fallAnimation.stop();
-    // Refs are stable and don't need to be in deps; delay/duration are props
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [delay, duration, startX]);
-
-  const rotation = rotate.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
-  });
-
-  return (
-    <Animated.View
-      style={{
-        position: "absolute",
-        left: startX,
-        transform: [{ translateY }, { translateX }, { rotate: rotation }],
-        opacity,
-      }}
-    >
-      <Ionicons name="snow" size={20} color="#FFFFFF" />
-    </Animated.View>
-  );
-};
 
 export default function LoadingScreen({ onFinish }: LoadingScreenProps) {
   const colors = useThemeColors();
@@ -254,7 +171,7 @@ export default function LoadingScreen({ onFinish }: LoadingScreenProps) {
   const styles = StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: "transparent",
       justifyContent: "center",
       alignItems: "center",
       position: "relative",

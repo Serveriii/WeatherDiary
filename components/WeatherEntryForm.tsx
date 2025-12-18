@@ -1,16 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Timestamp } from "firebase/firestore";
-import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator } from "react-native-paper";
 import { WeatherEntryType } from "../constants/ObjectTypes";
 import { useThemeColors } from "../constants/ThemeColors";
 import {
@@ -19,13 +11,33 @@ import {
   Spacing,
   Typography,
 } from "../styles/globalStyles";
+import { getReadableOnColor } from "../utils/color";
 import { FontFamilies } from "../utils/fonts";
 
 interface WeatherEntryFormProps {
-  onSave?: (entries: WeatherEntryType[]) => void;
+  selectedDate?: string | null; // YYYY-MM-DD
+  onSave?: (entries: WeatherEntryType[]) => void | Promise<void>;
+  onCancel?: () => void;
+  isSaving?: boolean;
+  /**
+   * Prefill the form for editing.
+   */
+  initialEntries?: EntryFormData[];
+  /**
+   * Disable the "add another entry" flow (useful for editing a single entry).
+   */
+  allowAddAnother?: boolean;
+  /**
+   * Button label override.
+   */
+  submitLabel?: string;
+  /**
+   * Used for showing/saving a stable time when editing.
+   */
+  timeMs?: number;
 }
 
-interface EntryFormData {
+export interface EntryFormData {
   temperature: string;
   description: string;
   location: string;
@@ -50,10 +62,20 @@ const WEATHER_CONDITIONS = [
   { key: "thunderstorm", label: "Ukkosta", icon: "thunderstorm" },
 ] as const;
 
-export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
+export default function WeatherEntryForm({
+  selectedDate = null,
+  onSave,
+  onCancel,
+  isSaving = false,
+  initialEntries,
+  allowAddAnother = true,
+  submitLabel = "Tallenna",
+  timeMs,
+}: WeatherEntryFormProps) {
   const colors = useThemeColors();
-  const [entries, setEntries] = useState<EntryFormData[]>([
-    {
+
+  const emptyEntry: EntryFormData = useMemo(
+    () => ({
       temperature: "",
       description: "",
       location: "",
@@ -65,8 +87,21 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       windy: false,
       foggy: false,
       thunderstorm: false,
-    },
-  ]);
+    }),
+    []
+  );
+
+  const [entries, setEntries] = useState<EntryFormData[]>(
+    initialEntries && initialEntries.length > 0 ? initialEntries : [emptyEntry]
+  );
+
+  useEffect(() => {
+    if (initialEntries && initialEntries.length > 0) {
+      setEntries(initialEntries);
+    } else {
+      setEntries([emptyEntry]);
+    }
+  }, [initialEntries, emptyEntry]);
 
   const updateEntry = (
     index: number,
@@ -81,6 +116,7 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
   };
 
   const addEntry = () => {
+    if (!allowAddAnother) return;
     setEntries([
       ...entries,
       {
@@ -106,12 +142,20 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const now = new Date();
+    const effectiveTime = timeMs ? new Date(timeMs) : now;
+    const parseISOToLocalDateStart = (iso: string): Date => {
+      const [y, m, d] = iso.split("-").map((x) => Number(x));
+      return new Date(y, m - 1, d);
+    };
+
     const dateTimestamp = Timestamp.fromDate(
-      new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      selectedDate
+        ? parseISOToLocalDateStart(selectedDate)
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate())
     );
-    const timeTimestamp = Timestamp.fromDate(now);
+    const timeTimestamp = Timestamp.fromDate(effectiveTime);
 
     const weatherEntries: WeatherEntryType[] = entries
       .filter(
@@ -146,30 +190,19 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       }));
 
     if (weatherEntries.length > 0 && onSave) {
-      onSave(weatherEntries);
-      // Reset form after save
-      setEntries([
-        {
-          temperature: "",
-          description: "",
-          location: "",
-          sunny: false,
-          overcast: false,
-          cloudy: false,
-          rainy: false,
-          snowy: false,
-          windy: false,
-          foggy: false,
-          thunderstorm: false,
-        },
-      ]);
+      try {
+        await onSave(weatherEntries);
+        // Reset form after save
+        setEntries([emptyEntry]);
+      } catch (e) {
+        console.warn("Save failed:", e);
+      }
     }
   };
 
   const styles = StyleSheet.create({
     container: {
-      flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: "transparent",
     },
     scrollContent: {
       padding: Spacing.md,
@@ -187,6 +220,11 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       alignItems: "center",
       marginBottom: Spacing.md,
     },
+    entryHeaderRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.sm,
+    },
     entryTitle: {
       ...Typography.titleMedium,
       color: colors.text,
@@ -196,7 +234,7 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       padding: Spacing.xs,
     },
     label: {
-      ...Typography.labelMedium,
+      ...Typography.labelLarge,
       color: colors.text,
       fontFamily: FontFamilies.regular,
       marginBottom: Spacing.xs,
@@ -208,7 +246,7 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       borderColor: colors.border,
       borderRadius: BorderRadius.md,
       padding: Spacing.md,
-      ...Typography.bodyMedium,
+      ...Typography.bodyLarge,
       color: colors.text,
       fontFamily: FontFamilies.regular,
     },
@@ -233,17 +271,14 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       paddingHorizontal: Spacing.md,
     },
     conditionButtonActive: {
-      backgroundColor: colors.tint,
-      borderColor: colors.tint,
+      // base active style; actual color is set per condition
+      borderWidth: 1,
     },
     conditionButtonText: {
-      ...Typography.labelSmall,
+      ...Typography.bodyMedium,
       color: colors.text,
       fontFamily: FontFamilies.regular,
       marginLeft: Spacing.xs,
-    },
-    conditionButtonTextActive: {
-      color: colors.buttonText,
     },
     addButton: {
       flexDirection: "row",
@@ -252,7 +287,7 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       backgroundColor: colors.tint,
       borderRadius: BorderRadius.md,
       padding: Spacing.md,
-      marginBottom: Spacing.lg,
+      marginTop: Spacing.lg,
       ...Shadows.sm,
     },
     addButtonText: {
@@ -261,14 +296,27 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       fontFamily: FontFamilies.regular,
       marginLeft: Spacing.sm,
     },
+    cancelButton: {
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: Spacing.lg,
+      paddingVertical: Spacing.sm,
+    },
+    cancelButtonText: {
+      ...Typography.bodyMedium,
+      color: colors.text,
+      opacity: 0.9,
+      fontFamily: FontFamilies.regular,
+      textDecorationLine: "underline",
+    },
     saveButton: {
-      backgroundColor: colors.button,
+      backgroundColor: colors.tint,
       borderRadius: BorderRadius.md,
       paddingVertical: Spacing.md,
       paddingHorizontal: Spacing.xl,
       alignItems: "center",
       justifyContent: "center",
-      marginTop: Spacing.md,
+      marginBottom: Spacing.md,
       ...Shadows.md,
     },
     saveButtonText: {
@@ -277,35 +325,24 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
       fontFamily: FontFamilies.regular,
     },
     timeInfo: {
-      ...Typography.bodyMedium,
+      ...Typography.bodyLarge,
       color: colors.text,
-      paddingLeft: Spacing.sm,
       opacity: 0.8,
       fontFamily: FontFamilies.regular,
-      marginBottom: Spacing.sm,
     },
   });
 
   const formatTime = () => {
-    const now = new Date();
-    return now.toLocaleTimeString("fi-FI", {
+    const t = timeMs ? new Date(timeMs) : new Date();
+    return t.toLocaleTimeString("fi-FI", {
       hour: "2-digit",
       minute: "2-digit",
     });
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        keyboardShouldPersistTaps="always"
-        style={styles.container}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <Text style={styles.timeInfo}>Aika: {formatTime()}</Text>
-
+    <View style={styles.container}>
+      <View style={styles.scrollContent}>
         {entries.map((entry, index) => (
           <View key={`entry-${index}`} style={styles.entryContainer}>
             <View style={styles.entryHeader}>
@@ -313,18 +350,23 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
                 Merkintä {index + 1}{" "}
                 {entries.length > 1 && `(${index + 1}/${entries.length})`}
               </Text>
-              {entries.length > 1 && (
-                <Pressable
-                  onPress={() => removeEntry(index)}
-                  style={styles.removeButton}
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={24}
-                    color={colors.error}
-                  />
-                </Pressable>
-              )}
+              <View style={styles.entryHeaderRight}>
+                {index === 0 && (
+                  <Text style={styles.timeInfo}>Aika: {formatTime()}</Text>
+                )}
+                {entries.length > 1 && allowAddAnother && (
+                  <Pressable
+                    onPress={() => removeEntry(index)}
+                    style={styles.removeButton}
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={24}
+                      color={colors.error}
+                    />
+                  </Pressable>
+                )}
+              </View>
             </View>
 
             {/* Temperature */}
@@ -366,6 +408,21 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
               {WEATHER_CONDITIONS.map((condition) => {
                 const conditionKey = condition.key as keyof EntryFormData;
                 const isActive = Boolean(entry[conditionKey]);
+
+                const activeBackground =
+                  condition.key === "sunny"
+                    ? colors.sunny
+                    : condition.key === "rainy"
+                    ? colors.rainy
+                    : condition.key === "snowy"
+                    ? colors.snowy
+                    : condition.key === "thunderstorm"
+                    ? colors.stormy
+                    : // overcast / cloudy / foggy / windy
+                      colors.cloudy;
+
+                const activeForeground = getReadableOnColor(activeBackground);
+
                 return (
                   <Pressable
                     key={`${index}-${condition.key}`}
@@ -376,17 +433,21 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
                     style={[
                       styles.conditionButton,
                       isActive && styles.conditionButtonActive,
+                      isActive && {
+                        backgroundColor: activeBackground,
+                        borderColor: activeBackground,
+                      },
                     ]}
                   >
                     <Ionicons
                       name={condition.icon as any}
                       size={18}
-                      color={isActive ? colors.buttonText : colors.text}
+                      color={isActive ? activeForeground : colors.text}
                     />
                     <Text
                       style={[
                         styles.conditionButtonText,
-                        isActive && styles.conditionButtonTextActive,
+                        isActive && { color: activeForeground },
                       ]}
                     >
                       {condition.label}
@@ -398,17 +459,41 @@ export default function WeatherEntryForm({ onSave }: WeatherEntryFormProps) {
           </View>
         ))}
 
-        {/* Add Entry Button */}
-        <Pressable onPress={addEntry} style={styles.addButton}>
-          <Ionicons name="add-circle" size={24} color={colors.buttonText} />
-          <Text style={styles.addButtonText}>Lisää merkintä</Text>
+        {/* Save Button */}
+        <Pressable
+          onPress={handleSave}
+          style={[styles.saveButton, isSaving && { opacity: 0.7 }]}
+          disabled={isSaving}
+        >
+          {isSaving ? (
+            <ActivityIndicator color={colors.buttonText} />
+          ) : (
+            <Text style={styles.saveButtonText}>{submitLabel}</Text>
+          )}
         </Pressable>
 
-        {/* Save Button */}
-        <Pressable onPress={handleSave} style={styles.saveButton}>
-          <Text style={styles.saveButtonText}>Tallenna</Text>
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        {/* Add Entry Button */}
+        {allowAddAnother ? (
+          <Pressable
+            onPress={addEntry}
+            style={styles.addButton}
+            disabled={isSaving}
+          >
+            <Ionicons name="add-circle" size={24} color={colors.buttonText} />
+            <Text style={styles.addButtonText}>Lisää toinen merkintä</Text>
+          </Pressable>
+        ) : null}
+
+        {onCancel ? (
+          <Pressable
+            onPress={onCancel}
+            style={styles.cancelButton}
+            disabled={isSaving}
+          >
+            <Text style={styles.cancelButtonText}>Sulje</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }

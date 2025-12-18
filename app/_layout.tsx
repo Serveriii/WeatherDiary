@@ -1,11 +1,13 @@
 import { Colors } from "@/constants/Colors";
 import { useThemeColors } from "@/constants/ThemeColors";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from "react-native-paper";
 import LoadingScreen from "../components/LoadingScreen";
+import { AppGradientColors } from "../styles/globalStyles";
 import { loadFonts } from "../utils/fonts";
 
 // Prevent the splash screen from auto-hiding
@@ -68,9 +70,18 @@ export default function RootLayout() {
   }
 
   // TESTING: Always show loading screen
-  if (showLoadingScreen) {
-    return <LoadingScreen onFinish={handleLoadingFinish} />;
-  }
+  const content = showLoadingScreen ? (
+    <LoadingScreen onFinish={handleLoadingFinish} />
+  ) : (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: "transparent" },
+        headerTintColor: colors.text,
+        contentStyle: { backgroundColor: "transparent" },
+      }}
+    />
+  );
 
   // Configure Paper theme to match app theme
   const isDarkMode = colors.background === Colors.dark.background;
@@ -93,14 +104,14 @@ export default function RootLayout() {
 
   return (
     <PaperProvider theme={paperTheme}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      />
+      <LinearGradient
+        colors={[AppGradientColors.start, AppGradientColors.end]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ flex: 1 }}
+      >
+        {content}
+      </LinearGradient>
     </PaperProvider>
   );
 }

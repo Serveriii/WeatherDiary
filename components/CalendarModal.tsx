@@ -1,16 +1,17 @@
-import { useMemo, useEffect, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Dimensions } from "react-native";
-import { Portal, Modal } from "react-native-paper";
-import { Calendar, LocaleConfig, DateData } from "react-native-calendars";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  Easing,
-} from "react-native-reanimated";
-import { useThemeColors } from "../constants/ThemeColors";
-import { useGlobalStyles, Spacing, BorderRadius } from "../styles/globalStyles";
 import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { Calendar, DateData, LocaleConfig } from "react-native-calendars";
+import { Modal, Portal } from "react-native-paper";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { Colors } from "../constants/Colors";
+import { useThemeColors } from "../constants/ThemeColors";
+import { BorderRadius, Spacing, useGlobalStyles } from "../styles/globalStyles";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -93,8 +94,16 @@ export default function CalendarModal({
   selectedDate = null,
   onDayPress,
 }: CalendarModalProps) {
+  // Keep modal/calendar readable regardless of device theme:
+  // the request is a dark-tinted calendar modal.
   const colors = useThemeColors();
   const globalStyles = useGlobalStyles();
+
+  const modalBackground = Colors.dark.tint; // tintColorDark
+  const modalText = Colors.dark.text;
+
+  // Light teal for selected day + dots
+  const calendarAccent = "#63D3DA";
 
   // Get current date in YYYY-MM-DD format
   const getCurrentDate = () => {
@@ -137,31 +146,7 @@ export default function CalendarModal({
     };
   });
 
-  // Navigate to previous month
-  const goToPreviousMonth = () => {
-    const date = new Date(currentMonth + "-01");
-    date.setMonth(date.getMonth() - 1);
-    const newMonth = date.toISOString().slice(0, 7) + "-01";
-    setCurrentMonth(newMonth);
-  };
-
-  // Navigate to next month
-  const goToNextMonth = () => {
-    if (!canGoNext()) return;
-    const date = new Date(currentMonth + "-01");
-    date.setMonth(date.getMonth() + 1);
-    const newMonth = date.toISOString().slice(0, 7) + "-01";
-    setCurrentMonth(newMonth);
-  };
-
-  // Check if we can go to next month (not in the future)
-  const canGoNext = () => {
-    const date = new Date(currentMonth + "-01");
-    const today = new Date();
-    const nextMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
-    const todayStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    return nextMonth <= todayStart;
-  };
+  // Month navigation UI is currently hidden (Calendar shows built-in navigation).
 
   // Create marked dates object with dots for entries
   const markedDates = useMemo(() => {
@@ -180,7 +165,7 @@ export default function CalendarModal({
     datesWithEntries.forEach((date) => {
       marks[date] = {
         marked: true,
-        dotColor: colors.tint,
+        dotColor: calendarAccent,
       };
     });
 
@@ -189,30 +174,31 @@ export default function CalendarModal({
       marks[selectedDate] = {
         ...marks[selectedDate],
         selected: true,
-        selectedColor: colors.tint,
-        selectedTextColor: colors.buttonText,
+        selectedColor: calendarAccent,
+        // dark text on light-teal pill
+        selectedTextColor: modalBackground,
         marked: marks[selectedDate]?.marked || false,
       };
     }
 
     return marks;
-  }, [datesWithEntries, selectedDate, colors]);
+  }, [datesWithEntries, selectedDate, calendarAccent, modalBackground]);
 
   const calendarTheme = useMemo(
     () => ({
-      calendarBackground: colors.card,
-      textSectionTitleColor: colors.text,
-      textSectionTitleDisabledColor: colors.border,
-      selectedDayBackgroundColor: colors.tint,
-      selectedDayTextColor: colors.buttonText,
-      todayTextColor: colors.tint,
-      dayTextColor: colors.text,
-      textDisabledColor: colors.border,
-      dotColor: colors.tint,
-      selectedDotColor: colors.buttonText,
-      arrowColor: colors.tint,
-      monthTextColor: colors.text,
-      indicatorColor: colors.tint,
+      calendarBackground: modalBackground,
+      textSectionTitleColor: modalText,
+      textSectionTitleDisabledColor: "rgba(255, 255, 255, 0.45)",
+      selectedDayBackgroundColor: calendarAccent,
+      selectedDayTextColor: modalBackground,
+      todayTextColor: calendarAccent,
+      dayTextColor: modalText,
+      textDisabledColor: "rgba(255, 255, 255, 0.30)",
+      dotColor: calendarAccent,
+      selectedDotColor: modalBackground,
+      arrowColor: calendarAccent,
+      monthTextColor: modalText,
+      indicatorColor: calendarAccent,
       textDayFontFamily: "System",
       textMonthFontFamily: "System",
       textDayHeaderFontFamily: "System",
@@ -220,7 +206,7 @@ export default function CalendarModal({
       textMonthFontSize: 18,
       textDayHeaderFontSize: 14,
     }),
-    [colors]
+    [calendarAccent, modalBackground, modalText]
   );
 
   const styles = useMemo(
@@ -242,17 +228,16 @@ export default function CalendarModal({
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Valitse päivä</Text>
             <Pressable onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={colors.text} />
+              <Ionicons name="close" size={24} color={modalText} />
             </Pressable>
           </View>
-
 
           {/* Calendar */}
           <View style={styles.calendarContainer}>
             <Calendar
               current={currentMonth}
               markedDates={markedDates}
-              markingType="multi-dot"
+              markingType="dot"
               onDayPress={onDayPress}
               firstDay={1} // Start week on Monday
               hideExtraDays={true}
@@ -280,10 +265,10 @@ const getModalStyles = (
     },
     backdrop: {
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: "rgba(0, 0, 0, 0.5)",
+      backgroundColor: "rgba(0, 0, 0, 0.45)",
     },
     modalContent: {
-      backgroundColor: colors.background,
+      backgroundColor: Colors.dark.tint,
       borderTopLeftRadius: BorderRadius.xl,
       borderTopRightRadius: BorderRadius.xl,
       maxHeight: "90%",
@@ -301,11 +286,12 @@ const getModalStyles = (
       alignItems: "center",
       padding: Spacing.md,
       borderBottomWidth: 1,
-      borderBottomColor: colors.border,
+      borderBottomColor: "rgba(255, 255, 255, 0.18)",
     },
     headerTitle: {
       ...globalStyles.subheading,
       fontSize: 20,
+      color: Colors.dark.text,
     },
     closeButton: {
       padding: Spacing.xs,
@@ -337,7 +323,7 @@ const getModalStyles = (
       width: "100%",
     },
     calendar: {
-      backgroundColor: colors.card,
+      backgroundColor: Colors.dark.tint,
       borderRadius: BorderRadius.lg,
       padding: Spacing.md,
       width: "100%",

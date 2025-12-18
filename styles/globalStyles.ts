@@ -1,6 +1,12 @@
+import { FontFamilies } from "@/utils/fonts";
 import { StyleSheet, TextStyle, ViewStyle } from "react-native";
 import { useThemeColors } from "../constants/ThemeColors";
-import { FontFamilies } from "@/utils/fonts";
+
+// App background gradient (top-left -> bottom-right)
+export const AppGradientColors = {
+  start: "#b28013",
+  end: "#01687b",
+} as const;
 
 /**
  * Global styles for the Weather Diary app.
@@ -87,14 +93,14 @@ export const Typography = {
   },
   // Label
   labelLarge: {
-    fontSize: 14,
+    fontSize: 16,
     lineHeight: 20,
     fontWeight: "500" as const,
     letterSpacing: 0.1,
   },
   labelMedium: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: "500" as const,
     letterSpacing: 0.5,
   },
@@ -169,13 +175,13 @@ export const useGlobalStyles = () => {
     // Container styles
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: "transparent",
       paddingVertical: Spacing.xxl,
       paddingHorizontal: Spacing.sm,
     } as ViewStyle,
     safeContainer: {
       flex: 1,
-      backgroundColor: colors.background,
+      backgroundColor: "transparent",
     } as ViewStyle,
     contentContainer: {
       padding: Spacing.md,
@@ -184,7 +190,7 @@ export const useGlobalStyles = () => {
       flex: 1,
       justifyContent: "center",
       alignItems: "center",
-      backgroundColor: colors.background,
+      backgroundColor: "transparent",
     } as ViewStyle,
 
     // Card styles

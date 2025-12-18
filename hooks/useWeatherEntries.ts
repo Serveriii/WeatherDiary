@@ -231,8 +231,9 @@ export function useWeatherEntries(dateISO: string) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(true);
-  const [remoteIndexFetchedAt, setRemoteIndexFetchedAt] = useState<number>(0);
+  const remoteIndexFetchedAtRef = useRef<number>(0);
   const syncInFlight = useRef(false);
+  const syncQueued = useRef(false);
 
   useEffect(() => {
     const unsub = NetInfo.addEventListener((state) => {
@@ -320,23 +321,31 @@ export function useWeatherEntries(dateISO: string) {
   const refreshRemoteDatesIndex = useCallback(
     async (force = false) => {
       if (!isOnline) return;
-      if (!force && Date.now() - remoteIndexFetchedAt < REMOTE_DATES_TTL_MS)
-        return;
+
+      const now = Date.now();
+      const last = remoteIndexFetchedAtRef.current;
+      if (!force && last && now - last < REMOTE_DATES_TTL_MS) return;
+
+      // Mark as fetched-at (optimistic) to prevent tight retry loops.
+      remoteIndexFetchedAtRef.current = now;
+
       try {
         const dates = await fetchRemoteDatesWithEntries();
         setRemoteDatesWithEntries(dates);
         await saveRemoteDatesWithEntries(dates);
-        setRemoteIndexFetchedAt(Date.now());
       } catch {
-        // ignore; keep cached index
+        // keep cached index; allow a future retry
       }
     },
-    [isOnline, remoteIndexFetchedAt]
+    [isOnline]
   );
 
   const syncNow = useCallback(async () => {
     if (!isOnline) return;
-    if (syncInFlight.current) return;
+    if (syncInFlight.current) {
+      syncQueued.current = true;
+      return;
+    }
     syncInFlight.current = true;
     setIsSyncing(true);
     try {
@@ -351,6 +360,13 @@ export function useWeatherEntries(dateISO: string) {
     } finally {
       setIsSyncing(false);
       syncInFlight.current = false;
+
+      // If something requested a sync while we were running, do one more pass.
+      if (syncQueued.current) {
+        syncQueued.current = false;
+        // fire-and-forget
+        syncNow();
+      }
     }
   }, [isOnline, refreshFromRemote, refreshRemoteDatesIndex]);
 

@@ -233,10 +233,6 @@ export default function Index() {
         onOpenCalendar={() => setIsCalendarVisible(true)}
       />
 
-      <Text style={localStyles.introText}>
-        {isToday ? `${greeting}, ${question}` : "Sää oli:"}
-      </Text>
-
       {(!isOnline || isLoading || isSyncing) && (
         <View style={localStyles.statusRow}>
           {isLoading ? (
@@ -254,6 +250,10 @@ export default function Index() {
           </Text>
         </View>
       )}
+
+      <Text style={localStyles.introText}>
+        {isToday ? `${greeting}, ${question}` : "Sää oli:"}
+      </Text>
     </>
   );
 

@@ -76,7 +76,8 @@ export default function Index() {
           fontFamily: FontFamilies.regular,
           paddingHorizontal: Spacing.md,
           paddingTop: Spacing.xs,
-          paddingBottom: Spacing.sm,
+          paddingBottom: Spacing.md,
+          textAlign: "center",
         },
         statusRow: {
           flexDirection: "row",
@@ -84,6 +85,11 @@ export default function Index() {
           paddingHorizontal: Spacing.md,
           paddingBottom: Spacing.sm,
           gap: Spacing.sm,
+          position: "absolute",
+          bottom: -20,
+          left: "30%",
+          right: 0,
+          
         },
         statusText: {
           ...Typography.bodySmall,
@@ -235,9 +241,6 @@ export default function Index() {
 
       {(!isOnline || isLoading || isSyncing) && (
         <View style={localStyles.statusRow}>
-          {isLoading ? (
-            <ActivityIndicator size="small" color={colors.text} />
-          ) : null}
           {isSyncing ? (
             <ActivityIndicator size="small" color={colors.text} />
           ) : null}

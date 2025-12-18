@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from "react-native-paper";
 import LoadingScreen from "../components/LoadingScreen";
@@ -15,11 +16,34 @@ SplashScreen.preventAutoHideAsync();
 
 const FIRST_LAUNCH_KEY = "@WeatherDiary:firstLaunch";
 
+let didCheckForUpdate = false;
+
 export default function RootLayout() {
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [isFirstLaunch, setIsFirstLaunch] = useState<boolean | null>(null);
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
   const colors = useThemeColors();
+
+  // EAS Updates: check once per cold start (skip in dev).
+  useEffect(() => {
+    if (__DEV__) return;
+    if (didCheckForUpdate) return;
+    didCheckForUpdate = true;
+
+    (async () => {
+      try {
+        if (!Updates.isEnabled) return;
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch (e) {
+        // Don't block startup if update check fails.
+        console.warn("Update check failed:", e);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     async function prepare() {

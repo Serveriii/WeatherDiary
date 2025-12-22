@@ -40,8 +40,8 @@ const getGreeting = (): string => {
 
   if (hour >= 0 && hour < 6) return "Yöllinen tervehdys";
   if (hour >= 6 && hour < 10) return "Hyvää huomenta";
-  if (hour >= 10 && hour < 14) return "Mukavaa iltapäivää";
-  if (hour >= 14 && hour < 18) return "Päivää";
+  if (hour >= 10 && hour < 14) return "Päivää";
+  if (hour >= 14 && hour < 18) return "Mukavaa iltapäivää";
   if (hour >= 18 && hour < 22) return "Hyvää iltaa";
   return "Myöhäistä iltaa";
 };
@@ -89,7 +89,6 @@ export default function Index() {
           bottom: -20,
           left: "30%",
           right: 0,
-          
         },
         statusText: {
           ...Typography.bodySmall,

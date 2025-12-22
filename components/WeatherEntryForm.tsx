@@ -1,10 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Timestamp } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableWithoutFeedback,
+  View,
+} from "react-native";
 import { ActivityIndicator } from "react-native-paper";
 import { WeatherEntryType } from "../constants/ObjectTypes";
 import { useThemeColors } from "../constants/ThemeColors";
+import { useLocations } from "../hooks/useLocations";
 import {
   BorderRadius,
   Shadows,
@@ -13,6 +22,7 @@ import {
 } from "../styles/globalStyles";
 import { getReadableOnColor } from "../utils/color";
 import { FontFamilies } from "../utils/fonts";
+import LocationInput from "./LocationInput";
 
 interface WeatherEntryFormProps {
   selectedDate?: string | null; // YYYY-MM-DD
@@ -73,6 +83,7 @@ export default function WeatherEntryForm({
   timeMs,
 }: WeatherEntryFormProps) {
   const colors = useThemeColors();
+  const { addLocation } = useLocations();
 
   const emptyEntry: EntryFormData = useMemo(
     () => ({
@@ -191,6 +202,20 @@ export default function WeatherEntryForm({
 
     if (weatherEntries.length > 0 && onSave) {
       try {
+        // Save new locations to the saved locations list
+        const uniqueLocations = new Set<string>();
+        entries.forEach((entry) => {
+          const trimmed = entry.location.trim();
+          if (trimmed) {
+            uniqueLocations.add(trimmed);
+          }
+        });
+
+        // Add all new locations (addLocation handles deduplication)
+        for (const location of uniqueLocations) {
+          await addLocation(location);
+        }
+
         await onSave(weatherEntries);
         // Reset form after save
         setEntries([emptyEntry]);
@@ -341,159 +366,159 @@ export default function WeatherEntryForm({
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.scrollContent}>
-        {entries.map((entry, index) => (
-          <View key={`entry-${index}`} style={styles.entryContainer}>
-            <View style={styles.entryHeader}>
-              <Text style={styles.entryTitle}>
-                Merkintä {index + 1}{" "}
-                {entries.length > 1 && `(${index + 1}/${entries.length})`}
-              </Text>
-              <View style={styles.entryHeaderRight}>
-                {index === 0 && (
-                  <Text style={styles.timeInfo}>Aika: {formatTime()}</Text>
-                )}
-                {entries.length > 1 && allowAddAnother && (
-                  <Pressable
-                    onPress={() => removeEntry(index)}
-                    style={styles.removeButton}
-                  >
-                    <Ionicons
-                      name="close-circle"
-                      size={24}
-                      color={colors.error}
-                    />
-                  </Pressable>
-                )}
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+      <View style={styles.container}>
+        <View style={styles.scrollContent}>
+          {entries.map((entry, index) => (
+            <View key={`entry-${index}`} style={styles.entryContainer}>
+              <View style={styles.entryHeader}>
+                <Text style={styles.entryTitle}>
+                  Merkintä {index + 1}{" "}
+                  {entries.length > 1 && `(${index + 1}/${entries.length})`}
+                </Text>
+                <View style={styles.entryHeaderRight}>
+                  {index === 0 && (
+                    <Text style={styles.timeInfo}>Aika: {formatTime()}</Text>
+                  )}
+                  {entries.length > 1 && allowAddAnother && (
+                    <Pressable
+                      onPress={() => removeEntry(index)}
+                      style={styles.removeButton}
+                    >
+                      <Ionicons
+                        name="close-circle"
+                        size={24}
+                        color={colors.error}
+                      />
+                    </Pressable>
+                  )}
+                </View>
               </View>
-            </View>
 
-            {/* Temperature */}
-            <Text style={styles.label}>Lämpötila (°C)</Text>
-            <TextInput
-              style={styles.input}
-              value={entry.temperature}
-              onChangeText={(text) => updateEntry(index, "temperature", text)}
-              placeholder="Kylymä vai kuuma?"
-              placeholderTextColor={colors.text + "80"}
-              keyboardType="decimal-pad"
-            />
+              {/* Temperature */}
+              <Text style={styles.label}>Lämpötila (°C)</Text>
+              <TextInput
+                style={styles.input}
+                value={entry.temperature}
+                onChangeText={(text) => updateEntry(index, "temperature", text)}
+                placeholder="Kylymä vai kuuma?"
+                placeholderTextColor={colors.text + "80"}
+                keyboardType="decimal-pad"
+              />
 
-            {/* Description */}
-            <Text style={styles.label}>Kuvaus</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={entry.description}
-              onChangeText={(text) => updateEntry(index, "description", text)}
-              placeholder="Millainen sää on?"
-              placeholderTextColor={colors.text + "80"}
-              multiline
-              numberOfLines={4}
-            />
+              {/* Description */}
+              <Text style={styles.label}>Kuvaus</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={entry.description}
+                onChangeText={(text) => updateEntry(index, "description", text)}
+                placeholder="Millainen sää on?"
+                placeholderTextColor={colors.text + "80"}
+                multiline
+                numberOfLines={4}
+              />
 
-            {/* Location */}
-            <Text style={styles.label}>Sijainti</Text>
-            <TextInput
-              style={styles.input}
-              value={entry.location}
-              onChangeText={(text) => updateEntry(index, "location", text)}
-              placeholder="Esim. Koti, Mökki, Möttönen"
-              placeholderTextColor={colors.text + "80"}
-            />
+              {/* Location */}
+              <Text style={styles.label}>Sijainti</Text>
+              <LocationInput
+                value={entry.location}
+                onChangeText={(text) => updateEntry(index, "location", text)}
+                placeholder="Esim. Koti, Mökki, Möttönen"
+              />
 
-            {/* Weather Conditions */}
-            <Text style={styles.label}>Säätila</Text>
-            <View style={styles.conditionsContainer}>
-              {WEATHER_CONDITIONS.map((condition) => {
-                const conditionKey = condition.key as keyof EntryFormData;
-                const isActive = Boolean(entry[conditionKey]);
+              {/* Weather Conditions */}
+              <Text style={styles.label}>Säätila</Text>
+              <View style={styles.conditionsContainer}>
+                {WEATHER_CONDITIONS.map((condition) => {
+                  const conditionKey = condition.key as keyof EntryFormData;
+                  const isActive = Boolean(entry[conditionKey]);
 
-                const activeBackground =
-                  condition.key === "sunny"
-                    ? colors.sunny
-                    : condition.key === "rainy"
-                    ? colors.rainy
-                    : condition.key === "snowy"
-                    ? colors.snowy
-                    : condition.key === "thunderstorm"
-                    ? colors.stormy
-                    : // overcast / cloudy / foggy / windy
-                      colors.cloudy;
+                  const activeBackground =
+                    condition.key === "sunny"
+                      ? colors.sunny
+                      : condition.key === "rainy"
+                      ? colors.rainy
+                      : condition.key === "snowy"
+                      ? colors.snowy
+                      : condition.key === "thunderstorm"
+                      ? colors.stormy
+                      : // overcast / cloudy / foggy / windy
+                        colors.cloudy;
 
-                const activeForeground = getReadableOnColor(activeBackground);
+                  const activeForeground = getReadableOnColor(activeBackground);
 
-                return (
-                  <Pressable
-                    key={`${index}-${condition.key}`}
-                    onPress={() => {
-                      const newValue = !isActive;
-                      updateEntry(index, conditionKey, newValue);
-                    }}
-                    style={[
-                      styles.conditionButton,
-                      isActive && styles.conditionButtonActive,
-                      isActive && {
-                        backgroundColor: activeBackground,
-                        borderColor: activeBackground,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={condition.icon as any}
-                      size={18}
-                      color={isActive ? activeForeground : colors.text}
-                    />
-                    <Text
+                  return (
+                    <Pressable
+                      key={`${index}-${condition.key}`}
+                      onPress={() => {
+                        const newValue = !isActive;
+                        updateEntry(index, conditionKey, newValue);
+                      }}
                       style={[
-                        styles.conditionButtonText,
-                        isActive && { color: activeForeground },
+                        styles.conditionButton,
+                        isActive && styles.conditionButtonActive,
+                        isActive && {
+                          backgroundColor: activeBackground,
+                          borderColor: activeBackground,
+                        },
                       ]}
                     >
-                      {condition.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+                      <Ionicons
+                        name={condition.icon as any}
+                        size={18}
+                        color={isActive ? activeForeground : colors.text}
+                      />
+                      <Text
+                        style={[
+                          styles.conditionButtonText,
+                          isActive && { color: activeForeground },
+                        ]}
+                      >
+                        {condition.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
 
-        {/* Save Button */}
-        <Pressable
-          onPress={handleSave}
-          style={[styles.saveButton, isSaving && { opacity: 0.7 }]}
-          disabled={isSaving}
-        >
-          {isSaving ? (
-            <ActivityIndicator color={colors.buttonText} />
-          ) : (
-            <Text style={styles.saveButtonText}>{submitLabel}</Text>
-          )}
-        </Pressable>
-
-        {/* Add Entry Button */}
-        {allowAddAnother ? (
+          {/* Save Button */}
           <Pressable
-            onPress={addEntry}
-            style={styles.addButton}
+            onPress={handleSave}
+            style={[styles.saveButton, isSaving && { opacity: 0.7 }]}
             disabled={isSaving}
           >
-            <Ionicons name="add-circle" size={24} color={colors.buttonText} />
-            <Text style={styles.addButtonText}>Lisää toinen merkintä</Text>
+            {isSaving ? (
+              <ActivityIndicator color={colors.buttonText} />
+            ) : (
+              <Text style={styles.saveButtonText}>{submitLabel}</Text>
+            )}
           </Pressable>
-        ) : null}
 
-        {onCancel ? (
-          <Pressable
-            onPress={onCancel}
-            style={styles.cancelButton}
-            disabled={isSaving}
-          >
-            <Text style={styles.cancelButtonText}>Sulje</Text>
-          </Pressable>
-        ) : null}
+          {/* Add Entry Button */}
+          {allowAddAnother ? (
+            <Pressable
+              onPress={addEntry}
+              style={styles.addButton}
+              disabled={isSaving}
+            >
+              <Ionicons name="add-circle" size={24} color={colors.buttonText} />
+              <Text style={styles.addButtonText}>Lisää toinen merkintä</Text>
+            </Pressable>
+          ) : null}
+
+          {onCancel ? (
+            <Pressable
+              onPress={onCancel}
+              style={styles.cancelButton}
+              disabled={isSaving}
+            >
+              <Text style={styles.cancelButtonText}>Sulje</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-    </View>
+    </TouchableWithoutFeedback>
   );
 }

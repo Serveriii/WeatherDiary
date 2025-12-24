@@ -51,6 +51,7 @@ export interface EntryFormData {
   temperature: string;
   description: string;
   location: string;
+  time: string; // HH:MM format
   sunny: boolean;
   overcast: boolean;
   cloudy: boolean;
@@ -85,11 +86,18 @@ export default function WeatherEntryForm({
   const colors = useThemeColors();
   const { addLocation } = useLocations();
 
-  const emptyEntry: EntryFormData = useMemo(
-    () => ({
+  const emptyEntry: EntryFormData = useMemo(() => {
+    const t = timeMs ? new Date(timeMs) : new Date();
+    const initialTime = t.toLocaleTimeString("fi-FI", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    return {
       temperature: "",
       description: "",
       location: "",
+      time: initialTime,
       sunny: false,
       overcast: false,
       cloudy: false,
@@ -98,9 +106,8 @@ export default function WeatherEntryForm({
       windy: false,
       foggy: false,
       thunderstorm: false,
-    }),
-    []
-  );
+    };
+  }, [timeMs]);
 
   const [entries, setEntries] = useState<EntryFormData[]>(
     initialEntries && initialEntries.length > 0 ? initialEntries : [emptyEntry]
@@ -108,11 +115,26 @@ export default function WeatherEntryForm({
 
   useEffect(() => {
     if (initialEntries && initialEntries.length > 0) {
-      setEntries(initialEntries);
+      // Ensure all entries have a time field
+      const entriesWithTime = initialEntries.map((entry) => {
+        if (!entry.time) {
+          const t = timeMs ? new Date(timeMs) : new Date();
+          return {
+            ...entry,
+            time: t.toLocaleTimeString("fi-FI", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+            }),
+          };
+        }
+        return entry;
+      });
+      setEntries(entriesWithTime);
     } else {
       setEntries([emptyEntry]);
     }
-  }, [initialEntries, emptyEntry]);
+  }, [initialEntries, emptyEntry, timeMs]);
 
   const updateEntry = (
     index: number,
@@ -126,14 +148,101 @@ export default function WeatherEntryForm({
     });
   };
 
+  // Helper function to validate and format temperature input
+  const validateTemperatureInput = (text: string): string => {
+    // Remove any existing minus sign (we'll handle it separately)
+    let cleaned = text.replace(/-/g, "");
+
+    // Allow only digits and one decimal point
+    // Remove any non-numeric characters except one decimal point
+    let result = "";
+    let hasDecimal = false;
+
+    for (const char of cleaned) {
+      if (char === "." && !hasDecimal) {
+        result += char;
+        hasDecimal = true;
+      } else if (char >= "0" && char <= "9") {
+        result += char;
+      }
+    }
+
+    return result;
+  };
+
+  // Toggle the sign of the temperature
+  const toggleTemperatureSign = (index: number) => {
+    const currentValue = entries[index].temperature;
+    const isNegative = currentValue.startsWith("-");
+    const numericValue = isNegative ? currentValue.slice(1) : currentValue;
+
+    if (numericValue.trim() === "") {
+      // If empty, toggle between empty (positive) and "-" (negative)
+      updateEntry(index, "temperature", isNegative ? "" : "-");
+    } else {
+      // Toggle: if negative, make positive; if positive, make negative
+      const newValue = isNegative ? numericValue : `-${numericValue}`;
+      updateEntry(index, "temperature", newValue);
+    }
+  };
+
+  // Validate and format time input (HH:MM)
+  const validateTimeInput = (text: string, currentValue: string): string => {
+    // Allow completely empty input (user is clearing the field)
+    if (!text || text.trim() === "") {
+      return "";
+    }
+
+    // Extract all digits from the input - this handles cases where user types
+    // into existing formatted time like "00:00" -> extracts just the digits
+    const digits = text.replace(/\D/g, "");
+
+    // If no digits found, return empty (allows user to clear)
+    if (digits.length === 0) {
+      return "";
+    }
+
+    // Limit to 4 digits (HHMM)
+    const limitedDigits = digits.slice(0, 4);
+
+    // Allow partial input while typing - format progressively
+    if (limitedDigits.length === 1) {
+      // Single digit - allow as-is (e.g., "1")
+      return limitedDigits;
+    } else if (limitedDigits.length === 2) {
+      // Two digits - allow as-is (e.g., "12")
+      return limitedDigits;
+    } else if (limitedDigits.length === 3) {
+      // Three digits - format as H:MM (e.g., "123" -> "1:23")
+      const h = parseInt(limitedDigits[0], 10);
+      const mm = limitedDigits.slice(1);
+      return `${h}:${mm}`;
+    } else {
+      // Four digits - format as HH:MM
+      const hours = limitedDigits.slice(0, 2);
+      const minutes = limitedDigits.slice(2);
+      // Validate hours (00-23) and minutes (00-59)
+      const h = Math.min(23, parseInt(hours, 10) || 0);
+      const m = Math.min(59, parseInt(minutes, 10) || 0);
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+  };
+
   const addEntry = () => {
     if (!allowAddAnother) return;
+    const t = new Date();
+    const initialTime = t.toLocaleTimeString("fi-FI", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
     setEntries([
       ...entries,
       {
         temperature: "",
         description: "",
         location: "",
+        time: initialTime,
         sunny: false,
         overcast: false,
         cloudy: false,
@@ -155,18 +264,26 @@ export default function WeatherEntryForm({
 
   const handleSave = async () => {
     const now = new Date();
-    const effectiveTime = timeMs ? new Date(timeMs) : now;
     const parseISOToLocalDateStart = (iso: string): Date => {
       const [y, m, d] = iso.split("-").map((x) => Number(x));
       return new Date(y, m - 1, d);
     };
 
-    const dateTimestamp = Timestamp.fromDate(
-      selectedDate
-        ? parseISOToLocalDateStart(selectedDate)
-        : new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    );
-    const timeTimestamp = Timestamp.fromDate(effectiveTime);
+    const baseDate = selectedDate
+      ? parseISOToLocalDateStart(selectedDate)
+      : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const dateTimestamp = Timestamp.fromDate(baseDate);
+
+    // Helper to parse time string (HH:MM) and create a Date object
+    const parseTimeString = (timeStr: string): Date => {
+      const [hours, minutes] = timeStr
+        .split(":")
+        .map((x) => parseInt(x, 10) || 0);
+      const timeDate = new Date(baseDate);
+      timeDate.setHours(hours, minutes, 0, 0);
+      return timeDate;
+    };
 
     const weatherEntries: WeatherEntryType[] = entries
       .filter(
@@ -183,22 +300,34 @@ export default function WeatherEntryForm({
           entry.foggy ||
           entry.thunderstorm
       )
-      .map((entry) => ({
-        id: undefined,
-        date: dateTimestamp,
-        time: timeTimestamp,
-        temperature: parseFloat(entry.temperature) || 0,
-        description: entry.description.trim(),
-        location: entry.location.trim(),
-        sunny: entry.sunny,
-        overcast: entry.overcast,
-        cloudy: entry.cloudy,
-        rainy: entry.rainy,
-        snowy: entry.snowy,
-        windy: entry.windy,
-        foggy: entry.foggy,
-        thunderstorm: entry.thunderstorm,
-      }));
+      .map((entry) => {
+        // Parse the time string and create timestamp
+        // If time is empty or invalid, use current time
+        let entryTime: Date;
+        if (entry.time && entry.time.includes(":")) {
+          entryTime = parseTimeString(entry.time);
+        } else {
+          entryTime = timeMs ? new Date(timeMs) : new Date();
+        }
+        const timeTimestamp = Timestamp.fromDate(entryTime);
+
+        return {
+          id: undefined,
+          date: dateTimestamp,
+          time: timeTimestamp,
+          temperature: parseFloat(entry.temperature) || 0,
+          description: entry.description.trim(),
+          location: entry.location.trim(),
+          sunny: entry.sunny,
+          overcast: entry.overcast,
+          cloudy: entry.cloudy,
+          rainy: entry.rainy,
+          snowy: entry.snowy,
+          windy: entry.windy,
+          foggy: entry.foggy,
+          thunderstorm: entry.thunderstorm,
+        };
+      });
 
     if (weatherEntries.length > 0 && onSave) {
       try {
@@ -349,21 +478,57 @@ export default function WeatherEntryForm({
       color: colors.buttonText,
       fontFamily: FontFamilies.regular,
     },
-    timeInfo: {
+    timeInputContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.xs,
+    },
+    timeLabel: {
       ...Typography.bodyLarge,
       color: colors.text,
       opacity: 0.8,
       fontFamily: FontFamilies.regular,
     },
+    timeInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: BorderRadius.md,
+      paddingVertical: Spacing.xs,
+      paddingHorizontal: Spacing.sm,
+      minWidth: 70,
+      ...Typography.bodyLarge,
+      color: colors.text,
+      fontFamily: FontFamilies.regular,
+      textAlign: "center",
+    },
+    temperatureContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Spacing.sm,
+    },
+    signToggleButton: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: BorderRadius.md,
+      width: 44,
+      height: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    temperatureInput: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: BorderRadius.md,
+      padding: Spacing.md,
+      ...Typography.bodyLarge,
+      color: colors.text,
+      fontFamily: FontFamilies.regular,
+    },
   });
-
-  const formatTime = () => {
-    const t = timeMs ? new Date(timeMs) : new Date();
-    return t.toLocaleTimeString("fi-FI", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -377,9 +542,20 @@ export default function WeatherEntryForm({
                   {entries.length > 1 && `(${index + 1}/${entries.length})`}
                 </Text>
                 <View style={styles.entryHeaderRight}>
-                  {index === 0 && (
-                    <Text style={styles.timeInfo}>Aika: {formatTime()}</Text>
-                  )}
+                  <View style={styles.timeInputContainer}>
+                    <Text style={styles.timeLabel}>Aika:</Text>
+                    <TextInput
+                      style={styles.timeInput}
+                      value={entry.time}
+                      onChangeText={(text) => {
+                        const validated = validateTimeInput(text, entry.time);
+                        updateEntry(index, "time", validated);
+                      }}
+                      placeholder="HH:MM"
+                      placeholderTextColor={colors.text + "80"}
+                      keyboardType="numeric"
+                    />
+                  </View>
                   {entries.length > 1 && allowAddAnother && (
                     <Pressable
                       onPress={() => removeEntry(index)}
@@ -397,14 +573,32 @@ export default function WeatherEntryForm({
 
               {/* Temperature */}
               <Text style={styles.label}>Lämpötila (°C)</Text>
-              <TextInput
-                style={styles.input}
-                value={entry.temperature}
-                onChangeText={(text) => updateEntry(index, "temperature", text)}
-                placeholder="Kylymä vai kuuma?"
-                placeholderTextColor={colors.text + "80"}
-                keyboardType="decimal-pad"
-              />
+              <View style={styles.temperatureContainer}>
+                <Pressable
+                  onPress={() => toggleTemperatureSign(index)}
+                  style={styles.signToggleButton}
+                >
+                  <Ionicons
+                    name={entry.temperature.startsWith("-") ? "remove" : "add"}
+                    size={20}
+                    color={colors.text}
+                  />
+                </Pressable>
+                <TextInput
+                  style={styles.temperatureInput}
+                  value={entry.temperature.replace(/^-/, "")}
+                  onChangeText={(text) => {
+                    const validated = validateTemperatureInput(text);
+                    const isNegative = entry.temperature.startsWith("-");
+                    // Preserve the sign if it was negative, otherwise keep it positive
+                    const newValue = isNegative ? `-${validated}` : validated;
+                    updateEntry(index, "temperature", newValue);
+                  }}
+                  placeholder="Kylymä vai kuuma?"
+                  placeholderTextColor={colors.text + "80"}
+                  keyboardType="decimal-pad"
+                />
+              </View>
 
               {/* Description */}
               <Text style={styles.label}>Kuvaus</Text>

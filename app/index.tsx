@@ -204,6 +204,11 @@ export default function Index() {
                 temperature: String(e.temperature ?? ""),
                 description: e.description ?? "",
                 location: e.location ?? "",
+                time: new Date(e.createdAt).toLocaleTimeString("fi-FI", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }),
                 sunny: Boolean(e.sunny),
                 overcast: Boolean(e.overcast),
                 cloudy: Boolean(e.cloudy),

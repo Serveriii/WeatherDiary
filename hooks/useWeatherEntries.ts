@@ -432,6 +432,7 @@ export function useWeatherEntries(dateISO: string) {
   const updateEntry = useCallback(
     async (entry: LocalWeatherEntry, updated: WeatherEntryType) => {
       const patch: Partial<LocalWeatherEntry> = {
+        createdAt: updated.time.toMillis(),
         temperature: updated.temperature,
         description: updated.description,
         location: updated.location,

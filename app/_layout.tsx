@@ -8,6 +8,7 @@ import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from "react-native-paper";
 import LoadingScreen from "../components/LoadingScreen";
+import { ThemeProvider } from "../contexts/ThemeContext";
 import { AppGradientColors } from "../styles/globalStyles";
 import { loadFonts } from "../utils/fonts";
 
@@ -18,11 +19,66 @@ const FIRST_LAUNCH_KEY = "@WeatherDiary:firstLaunch";
 
 let didCheckForUpdate = false;
 
+function RootLayoutContent({
+  showLoadingScreen,
+  onLoadingFinish,
+}: {
+  showLoadingScreen: boolean;
+  onLoadingFinish: () => void;
+}) {
+  const colors = useThemeColors();
+
+  // TESTING: Always show loading screen
+  const content = showLoadingScreen ? (
+    <LoadingScreen onFinish={onLoadingFinish} />
+  ) : (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: "transparent" },
+        headerTintColor: colors.text,
+        contentStyle: { backgroundColor: "transparent" },
+      }}
+    />
+  );
+
+  // Configure Paper theme to match app theme
+  const isDarkMode = colors.background === Colors.dark.background;
+  const baseTheme = isDarkMode ? MD3DarkTheme : MD3LightTheme;
+
+  const paperTheme = {
+    ...baseTheme,
+    colors: {
+      ...baseTheme.colors,
+      primary: colors.tint,
+      onPrimary: colors.buttonText,
+      background: colors.background,
+      onBackground: colors.text,
+      surface: colors.card,
+      onSurface: colors.text,
+      surfaceVariant: colors.surface,
+      onSurfaceVariant: colors.text,
+    },
+  };
+
+  return (
+    <PaperProvider theme={paperTheme}>
+      <LinearGradient
+        colors={[AppGradientColors.start, AppGradientColors.end]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ flex: 1 }}
+      >
+        {content}
+      </LinearGradient>
+    </PaperProvider>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [isFirstLaunch, setIsFirstLaunch] = useState<boolean | null>(null);
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
-  const colors = useThemeColors();
 
   // EAS Updates: check once per cold start (skip in dev).
   useEffect(() => {
@@ -93,49 +149,12 @@ export default function RootLayout() {
     return null;
   }
 
-  // TESTING: Always show loading screen
-  const content = showLoadingScreen ? (
-    <LoadingScreen onFinish={handleLoadingFinish} />
-  ) : (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        headerStyle: { backgroundColor: "transparent" },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: "transparent" },
-      }}
-    />
-  );
-
-  // Configure Paper theme to match app theme
-  const isDarkMode = colors.background === Colors.dark.background;
-  const baseTheme = isDarkMode ? MD3DarkTheme : MD3LightTheme;
-
-  const paperTheme = {
-    ...baseTheme,
-    colors: {
-      ...baseTheme.colors,
-      primary: colors.tint,
-      onPrimary: colors.buttonText,
-      background: colors.background,
-      onBackground: colors.text,
-      surface: colors.card,
-      onSurface: colors.text,
-      surfaceVariant: colors.surface,
-      onSurfaceVariant: colors.text,
-    },
-  };
-
   return (
-    <PaperProvider theme={paperTheme}>
-      <LinearGradient
-        colors={[AppGradientColors.start, AppGradientColors.end]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ flex: 1 }}
-      >
-        {content}
-      </LinearGradient>
-    </PaperProvider>
+    <ThemeProvider>
+      <RootLayoutContent
+        showLoadingScreen={showLoadingScreen}
+        onLoadingFinish={handleLoadingFinish}
+      />
+    </ThemeProvider>
   );
 }

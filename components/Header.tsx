@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { useThemeColors } from "../constants/ThemeColors";
+import { useTheme } from "../contexts/ThemeContext";
 import { Spacing, Typography } from "../styles/globalStyles";
 import { FontFamilies } from "../utils/fonts";
 
@@ -67,6 +68,7 @@ export default function Header({
   rangeDays = 120,
 }: HeaderProps) {
   const colors = useThemeColors();
+  const { theme, toggleTheme } = useTheme();
 
   const todayISO = toISODateLocal(new Date());
   const todayNoon = useMemo(
@@ -237,13 +239,22 @@ export default function Header({
 
   return (
     <View style={styles.container}>
-      <View style={styles.iconContainer} pointerEvents="none">
+      <Pressable
+        style={styles.iconContainer}
+        onPress={toggleTheme}
+        accessibilityRole="button"
+        accessibilityLabel="Vaihda teemaa"
+      >
         <Image
-          source={require("../assets/images/Vector.png")}
+          source={
+            theme === "dark"
+              ? require("../assets/images/Vector.png")
+              : require("../assets/images/Vector-light.png")
+          }
           style={styles.vector}
           contentFit="contain"
         />
-      </View>
+      </Pressable>
 
       <View style={styles.dateRow}>
         <Pressable

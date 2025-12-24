@@ -1,5 +1,5 @@
-import { useColorScheme } from "react-native";
 import { Colors } from "./Colors";
+import { useTheme } from "../contexts/ThemeContext";
 
 export interface ThemeColors {
   // Base colors
@@ -29,7 +29,7 @@ export interface ThemeColors {
 }
 
 export const useThemeColors = (): ThemeColors => {
-  const colorScheme = useColorScheme();
+  const { theme } = useTheme();
 
-  return colorScheme === "light" ? Colors.light : Colors.dark;
+  return theme === "light" ? Colors.light : Colors.dark;
 };

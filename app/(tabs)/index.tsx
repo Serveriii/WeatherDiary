@@ -103,22 +103,14 @@ export default function DiaryScreen() {
           paddingBottom: Spacing.md,
           textAlign: "center",
         },
-        statusRow: {
-          flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: Spacing.md,
-          paddingBottom: Spacing.sm,
-          gap: Spacing.sm,
-          position: "absolute",
-          bottom: -20,
-          left: "30%",
-          right: 0,
-        },
         statusText: {
           ...Typography.bodySmall,
           color: colors.onGradient,
           opacity: 0.85,
           fontFamily: FontFamilies.regular,
+          textAlign: "center",
+          paddingHorizontal: Spacing.md,
+          paddingBottom: Spacing.sm,
         },
         emptyText: {
           ...Typography.bodyLarge,
@@ -132,11 +124,12 @@ export default function DiaryScreen() {
         addEntryButton: {
           marginHorizontal: Spacing.md,
           marginBottom: Spacing.md,
-          backgroundColor: colors.tint,
+          backgroundColor: colors.button,
           borderRadius: 12,
           borderWidth: 1,
           borderColor: colors.onGradient,
           paddingVertical: Spacing.md,
+          minHeight: 52,
           alignItems: "center",
           justifyContent: "center",
         },
@@ -240,20 +233,11 @@ export default function DiaryScreen() {
         onOpenCalendar={() => setIsCalendarVisible(true)}
       />
 
-      {(!isOnline || isLoading || isSyncing) && (
-        <View style={localStyles.statusRow}>
-          {isSyncing ? (
-            <ActivityIndicator size="small" color={colors.onGradient} />
-          ) : null}
-          <Text style={localStyles.statusText}>
-            {!isOnline
-              ? "Offline – tallennetaan laitteelle."
-              : isSyncing
-                ? "Synkronoidaan…"
-                : ""}
-          </Text>
-        </View>
-      )}
+      {!isOnline ? (
+        <Text style={localStyles.statusText}>
+          Offline – tallennetaan laitteelle.
+        </Text>
+      ) : null}
 
       <Text style={localStyles.introText}>
         {isToday ? `${greeting}, ${question}` : "Sää oli:"}
@@ -294,9 +278,13 @@ export default function DiaryScreen() {
               }}
               style={localStyles.addEntryButton}
             >
-              <Text style={localStyles.addEntryButtonText}>
-                Lisää uusi merkintä
-              </Text>
+              {isSyncing ? (
+                <ActivityIndicator color={colors.buttonText} />
+              ) : (
+                <Text style={localStyles.addEntryButtonText}>
+                  Lisää uusi merkintä
+                </Text>
+              )}
             </Pressable>
           ) : null
         }

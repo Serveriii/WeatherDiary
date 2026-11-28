@@ -68,7 +68,7 @@ export default function Header({
   rangeDays = 120,
 }: HeaderProps) {
   const colors = useThemeColors();
-  const { theme, toggleTheme } = useTheme();
+  const { toggleTheme } = useTheme();
 
   const todayISO = toISODateLocal(new Date());
   const todayNoon = useMemo(
@@ -185,7 +185,7 @@ export default function Header({
         },
         dateText: {
           ...Typography.headlineSmall,
-          color: colors.text,
+          color: colors.onGradient,
           fontFamily: FontFamilies.regular,
           textAlign: "center",
         },
@@ -202,7 +202,7 @@ export default function Header({
         },
         caret: {
           ...Typography.titleLarge,
-          color: colors.text,
+          color: colors.onGradient,
           fontFamily: FontFamilies.regular,
           lineHeight: 28,
         },
@@ -246,11 +246,7 @@ export default function Header({
         accessibilityLabel="Vaihda teemaa"
       >
         <Image
-          source={
-            theme === "dark"
-              ? require("../assets/images/Vector.png")
-              : require("../assets/images/Vector-light.png")
-          }
+          source={require("../assets/images/Vector.png")}
           style={styles.vector}
           contentFit="contain"
         />

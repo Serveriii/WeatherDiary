@@ -15,6 +15,8 @@ export interface ThemeColors {
   border: string;
   card: string;
   cardShadow: string;
+  /** Text and icons that sit directly on the app gradient. */
+  onGradient: string;
   // Weather colors
   sunny: string;
   cloudy: string;

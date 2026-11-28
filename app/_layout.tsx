@@ -1,48 +1,38 @@
 import { Colors } from "@/constants/Colors";
 import { useThemeColors } from "@/constants/ThemeColors";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  DarkTheme,
+  ThemeProvider as NavigationThemeProvider,
+} from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Updates from "expo-updates";
 import { useEffect, useState } from "react";
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from "react-native-paper";
-import LoadingScreen from "../components/LoadingScreen";
+import { BackdropProvider, useBackdrop } from "../contexts/BackdropContext";
 import { ThemeProvider } from "../contexts/ThemeContext";
-import { AppGradientColors } from "../styles/globalStyles";
 import { loadFonts } from "../utils/fonts";
+
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: "transparent",
+    card: "transparent",
+  },
+};
 
 // Prevent the splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
 
-const FIRST_LAUNCH_KEY = "@WeatherDiary:firstLaunch";
-
 let didCheckForUpdate = false;
 
-function RootLayoutContent({
-  showLoadingScreen,
-  onLoadingFinish,
-}: {
-  showLoadingScreen: boolean;
-  onLoadingFinish: () => void;
-}) {
+function RootLayoutContent() {
   const colors = useThemeColors();
+  const { gradient } = useBackdrop();
 
-  // TESTING: Always show loading screen
-  const content = showLoadingScreen ? (
-    <LoadingScreen onFinish={onLoadingFinish} />
-  ) : (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        headerStyle: { backgroundColor: "transparent" },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: "transparent" },
-      }}
-    />
-  );
-
-  // Configure Paper theme to match app theme
   const isDarkMode = colors.background === Colors.dark.background;
   const baseTheme = isDarkMode ? MD3DarkTheme : MD3LightTheme;
 
@@ -63,13 +53,23 @@ function RootLayoutContent({
 
   return (
     <PaperProvider theme={paperTheme}>
+      <StatusBar style="light" />
       <LinearGradient
-        colors={[AppGradientColors.start, AppGradientColors.end]}
+        colors={[gradient.start, gradient.end]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ flex: 1 }}
       >
-        {content}
+        <NavigationThemeProvider value={navigationTheme}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              headerStyle: { backgroundColor: "transparent" },
+              headerTintColor: colors.onGradient,
+              contentStyle: { backgroundColor: "transparent" },
+            }}
+          />
+        </NavigationThemeProvider>
       </LinearGradient>
     </PaperProvider>
   );
@@ -77,8 +77,6 @@ function RootLayoutContent({
 
 export default function RootLayout() {
   const [fontsLoaded, setFontsLoaded] = useState(false);
-  const [isFirstLaunch, setIsFirstLaunch] = useState<boolean | null>(null);
-  const [showLoadingScreen, setShowLoadingScreen] = useState(false);
 
   // EAS Updates: check once per cold start (skip in dev).
   useEffect(() => {
@@ -104,29 +102,11 @@ export default function RootLayout() {
   useEffect(() => {
     async function prepare() {
       try {
-        // Load fonts if any are configured
         await loadFonts();
-
-        // TESTING: Always show loading screen
-        // setIsFirstLaunch(true);
-        // setShowLoadingScreen(true);
-
-        // Check if this is the first launch (commented out for testing)
-        const hasLaunched = await AsyncStorage.getItem(FIRST_LAUNCH_KEY);
-        if (hasLaunched === null) {
-          setIsFirstLaunch(true);
-          setShowLoadingScreen(true);
-        } else {
-          setIsFirstLaunch(false);
-          setShowLoadingScreen(false);
-        }
       } catch (e) {
         console.warn("Error loading fonts:", e);
-        setIsFirstLaunch(false);
-        setShowLoadingScreen(false);
       } finally {
         setFontsLoaded(true);
-        // Hide the splash screen once fonts are loaded
         await SplashScreen.hideAsync();
       }
     }
@@ -134,27 +114,15 @@ export default function RootLayout() {
     prepare();
   }, []);
 
-  const handleLoadingFinish = async () => {
-    try {
-      // Mark that the app has been launched
-      await AsyncStorage.setItem(FIRST_LAUNCH_KEY, "true");
-      setShowLoadingScreen(false);
-    } catch (e) {
-      console.warn("Error saving first launch status:", e);
-      setShowLoadingScreen(false);
-    }
-  };
-
-  if (!fontsLoaded || isFirstLaunch === null) {
+  if (!fontsLoaded) {
     return null;
   }
 
   return (
     <ThemeProvider>
-      <RootLayoutContent
-        showLoadingScreen={showLoadingScreen}
-        onLoadingFinish={handleLoadingFinish}
-      />
+      <BackdropProvider>
+        <RootLayoutContent />
+      </BackdropProvider>
     </ThemeProvider>
   );
 }

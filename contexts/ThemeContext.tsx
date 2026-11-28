@@ -17,7 +17,7 @@ const THEME_STORAGE_KEY = "@WeatherDiary:themeMode";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemColorScheme = useRNColorScheme();
-  const [themeMode, setThemeModeState] = useState<ThemeMode>("system");
+  const [themeMode, setThemeModeState] = useState<ThemeMode>("dark");
 
   // Load theme preference from storage
   useEffect(() => {

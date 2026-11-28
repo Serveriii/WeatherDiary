@@ -3,8 +3,9 @@
  * Colors are defined for both light and dark modes with weather-themed tones.
  */
 
-const tintColorLight = "#F3A321FF"; 
-const tintColorDark = "#051E22FF"; 
+const tintColorLight = "#F3A321FF";
+/** Light highlight used for buttons and accents on the dark seasonal backdrops. */
+const tintColorDark = "#E7F0F4"; 
 
 export const Colors = {
   light: {
@@ -20,6 +21,7 @@ export const Colors = {
     border: "#E0E0E0",
     card: "#FFFFFF",
     cardShadow: "rgba(0, 0, 0, 0.1)",
+    onGradient: "#E8EEF4",
     // Weather-specific colors
     sunny: "#FFC107",
     cloudy: "#9E9E9E",
@@ -40,17 +42,18 @@ export const Colors = {
     icon: tintColorDark,
     tabIconDefault: "#757575",
     tabIconSelected: tintColorDark,
-    button: "#64B5F6",
-    buttonText: "#FFFFFF",
+    button: "#90CAF9",
+    buttonText: "#172028",
     border: "#424242",
-    card: tintColorDark,
+    card: "#152028",
     cardShadow: "rgba(0, 0, 0, 0.3)",
+    onGradient: "#F7FBFF",
     // Weather-specific colors
-    sunny: "#FFD54F",
-    cloudy: "#BDBDBD",
-    rainy: "#64B5F6",
-    snowy: "#90CAF9",
-    stormy: "#616161",
+    sunny: "#FFE082",
+    cloudy: "#E0E6EC",
+    rainy: "#A9D4FF",
+    snowy: "#F2F8FF",
+    stormy: "#D0D7DE",
     // Status colors
     success: "#66BB6A",
     warning: "#FFA726",

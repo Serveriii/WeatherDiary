@@ -2,10 +2,10 @@ import { FontFamilies } from "@/utils/fonts";
 import { StyleSheet, TextStyle, ViewStyle } from "react-native";
 import { useThemeColors } from "../constants/ThemeColors";
 
-// App background gradient (top-left -> bottom-right)
-export const AppGradientColors = {
-  start: "#b28013",
-  end: "#01687b",
+export const TabBarColors = {
+  active: "#FFFFFF",
+  inactive: "rgba(247, 251, 255, 0.68)",
+  border: "rgba(247, 251, 255, 0.16)",
 } as const;
 
 /**

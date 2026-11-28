@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -10,15 +8,20 @@ import {
 } from "react-native";
 import { DateData } from "react-native-calendars";
 import { ActivityIndicator } from "react-native-paper";
-import CalendarModal from "../components/CalendarModal";
-import Header from "../components/Header";
-import WeatherEntry from "../components/WeatherEntry";
-import WeatherEntryForm from "../components/WeatherEntryForm";
-import { LocalWeatherEntry, WeatherEntryType } from "../constants/ObjectTypes";
-import { useThemeColors } from "../constants/ThemeColors";
-import { useWeatherEntries } from "../hooks/useWeatherEntries";
-import { Spacing, Typography } from "../styles/globalStyles";
-import { FontFamilies } from "../utils/fonts";
+import { useFocusEffect } from "@react-navigation/native";
+import CalendarModal from "../../components/CalendarModal";
+import Header from "../../components/Header";
+import ScreenBackground from "../../components/ScreenBackground";
+import WeatherEntry from "../../components/WeatherEntry";
+import WeatherEntryModal from "../../components/WeatherEntryModal";
+import { EntryFormData } from "../../components/WeatherEntryForm";
+import { seasonForDate } from "../../constants/seasonBackdrops";
+import { LocalWeatherEntry, WeatherEntryType } from "../../constants/ObjectTypes";
+import { useThemeColors } from "../../constants/ThemeColors";
+import { useBackdrop } from "../../contexts/BackdropContext";
+import { useWeatherEntries } from "../../hooks/useWeatherEntries";
+import { Spacing, Typography } from "../../styles/globalStyles";
+import { FontFamilies } from "../../utils/fonts";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const toISODateLocal = (date: Date): string =>
@@ -46,8 +49,29 @@ const getGreeting = (): string => {
   return "Myöhäistä iltaa";
 };
 
-export default function Index() {
+const entryToForm = (entry: LocalWeatherEntry): EntryFormData => ({
+  temperature: String(entry.temperature ?? ""),
+  description: entry.description ?? "",
+  location: entry.location ?? "",
+  time: new Date(entry.createdAt).toLocaleTimeString("fi-FI", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }),
+  sunny: Boolean(entry.sunny),
+  overcast: Boolean(entry.overcast),
+  cloudy: Boolean(entry.cloudy),
+  rainy: Boolean(entry.rainy),
+  snowy: Boolean(entry.snowy),
+  windy: Boolean(entry.windy),
+  foggy: Boolean(entry.foggy),
+  thunderstorm: Boolean(entry.thunderstorm),
+});
+
+export default function DiaryScreen() {
   const colors = useThemeColors();
+  const { setSeason } = useBackdrop();
+  const todaySeason = seasonForDate(new Date());
   const [isCalendarVisible, setIsCalendarVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(
     toISODateLocal(new Date())
@@ -72,7 +96,7 @@ export default function Index() {
       StyleSheet.create({
         introText: {
           ...Typography.headlineSmall,
-          color: colors.text,
+          color: colors.onGradient,
           fontFamily: FontFamilies.regular,
           paddingHorizontal: Spacing.md,
           paddingTop: Spacing.xs,
@@ -92,15 +116,26 @@ export default function Index() {
         },
         statusText: {
           ...Typography.bodySmall,
-          color: colors.text,
+          color: colors.onGradient,
           opacity: 0.85,
           fontFamily: FontFamilies.regular,
+        },
+        emptyText: {
+          ...Typography.bodyLarge,
+          color: colors.onGradient,
+          fontFamily: FontFamilies.regular,
+          textAlign: "center",
+          paddingHorizontal: Spacing.lg,
+          paddingBottom: Spacing.md,
+          opacity: 0.9,
         },
         addEntryButton: {
           marginHorizontal: Spacing.md,
           marginBottom: Spacing.md,
           backgroundColor: colors.tint,
           borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.onGradient,
           paddingVertical: Spacing.md,
           alignItems: "center",
           justifyContent: "center",
@@ -112,6 +147,12 @@ export default function Index() {
         },
       }),
     [colors]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      setSeason(todaySeason);
+    }, [setSeason, todaySeason])
   );
 
   const dateISO = selectedDate ?? toISODateLocal(new Date());
@@ -135,33 +176,29 @@ export default function Index() {
   const handleDayPress = (day: DateData) => {
     setSelectedDate(day.dateString);
     setIsCalendarVisible(false);
-    // You can add navigation or other logic here
   };
 
   useEffect(() => {
-    // reset visibility on date change; we'll re-open automatically if empty after load
     setIsFormVisible(false);
     setEditingEntry(null);
   }, [dateISO]);
 
-  useEffect(() => {
-    if (!isLoading) {
-      // Only auto-show create form when there are no entries and we're not editing.
-      if (!editingEntry) setIsFormVisible(entries.length === 0);
-    }
-  }, [isLoading, entries.length, dateISO, editingEntry]);
+  const closeForm = useCallback(() => {
+    setIsFormVisible(false);
+    setEditingEntry(null);
+  }, []);
 
   const handleSaveEntries = useCallback(
     async (newEntries: WeatherEntryType[]) => {
       setIsSaving(true);
       try {
         await addEntries(newEntries);
-        setIsFormVisible(false);
+        closeForm();
       } finally {
         setIsSaving(false);
       }
     },
-    [addEntries]
+    [addEntries, closeForm]
   );
 
   const handleUpdateEntry = useCallback(
@@ -171,12 +208,12 @@ export default function Index() {
       setIsSaving(true);
       try {
         await updateEntry(editingEntry, newEntries[0]);
-        setEditingEntry(null);
+        closeForm();
       } finally {
         setIsSaving(false);
       }
     },
-    [editingEntry, updateEntry]
+    [closeForm, editingEntry, updateEntry]
   );
 
   const renderEntryItem = useCallback(
@@ -186,53 +223,13 @@ export default function Index() {
           entry={e}
           onDelete={deleteEntry}
           onEdit={(entry) => {
-            setIsFormVisible(false);
             setEditingEntry(entry);
+            setIsFormVisible(true);
           }}
         />
-
-        {editingEntry?.id === e.id ? (
-          <WeatherEntryForm
-            selectedDate={dateISO}
-            onSave={handleUpdateEntry}
-            isSaving={isSaving}
-            allowAddAnother={false}
-            submitLabel="Tallenna muutokset"
-            timeMs={e.createdAt}
-            initialEntries={[
-              {
-                temperature: String(e.temperature ?? ""),
-                description: e.description ?? "",
-                location: e.location ?? "",
-                time: new Date(e.createdAt).toLocaleTimeString("fi-FI", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: false,
-                }),
-                sunny: Boolean(e.sunny),
-                overcast: Boolean(e.overcast),
-                cloudy: Boolean(e.cloudy),
-                rainy: Boolean(e.rainy),
-                snowy: Boolean(e.snowy),
-                windy: Boolean(e.windy),
-                foggy: Boolean(e.foggy),
-                thunderstorm: Boolean(e.thunderstorm),
-              },
-            ]}
-            onCancel={() => setEditingEntry(null)}
-          />
-        ) : null}
       </View>
     ),
-    [
-      dateISO,
-      deleteEntry,
-      editingEntry?.id,
-      handleUpdateEntry,
-      isSaving,
-      setEditingEntry,
-      setIsFormVisible,
-    ]
+    [deleteEntry]
   );
 
   const headerContent = (
@@ -246,14 +243,14 @@ export default function Index() {
       {(!isOnline || isLoading || isSyncing) && (
         <View style={localStyles.statusRow}>
           {isSyncing ? (
-            <ActivityIndicator size="small" color={colors.text} />
+            <ActivityIndicator size="small" color={colors.onGradient} />
           ) : null}
           <Text style={localStyles.statusText}>
             {!isOnline
               ? "Offline – tallennetaan laitteelle."
               : isSyncing
-              ? "Synkronoidaan…"
-              : ""}
+                ? "Synkronoidaan…"
+                : ""}
           </Text>
         </View>
       )}
@@ -265,43 +262,43 @@ export default function Index() {
   );
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <ScreenBackground season={todaySeason}>
       <FlatList
+        style={{ flex: 1 }}
         data={entries}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="always"
-        contentContainerStyle={{ paddingVertical: Spacing.xxl }}
+        contentContainerStyle={{
+          paddingTop: Spacing.xxl,
+          paddingBottom: Spacing.xxl,
+        }}
         ListHeaderComponent={headerContent}
         renderItem={renderEntryItem}
+        ListEmptyComponent={
+          isLoading ? (
+            <ActivityIndicator color={colors.onGradient} />
+          ) : (
+            <Text style={localStyles.emptyText}>
+              Ei merkintöjä tältä päivältä.
+            </Text>
+          )
+        }
         ListFooterComponent={
-          <>
-            {/* Add-entry toggle (only when there are already entries) */}
-            {!isFormVisible && !editingEntry && entries.length > 0 ? (
-              <Pressable
-                onPress={() => setIsFormVisible(true)}
-                style={localStyles.addEntryButton}
-              >
-                <Text style={localStyles.addEntryButtonText}>
-                  Lisää uusi merkintä
-                </Text>
-              </Pressable>
-            ) : null}
-
-            {/* Form (auto-visible when empty day) */}
-            {isFormVisible && !editingEntry ? (
-              <WeatherEntryForm
-                selectedDate={dateISO}
-                onSave={handleSaveEntries}
-                isSaving={isSaving}
-                onCancel={
-                  entries.length > 0 ? () => setIsFormVisible(false) : undefined
-                }
-              />
-            ) : null}
-          </>
+          !isLoading ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Lisää uusi merkintä"
+              onPress={() => {
+                setEditingEntry(null);
+                setIsFormVisible(true);
+              }}
+              style={localStyles.addEntryButton}
+            >
+              <Text style={localStyles.addEntryButtonText}>
+                Lisää uusi merkintä
+              </Text>
+            </Pressable>
+          ) : null
         }
         removeClippedSubviews={true}
         initialNumToRender={6}
@@ -317,6 +314,21 @@ export default function Index() {
         selectedDate={dateISO}
         onDayPress={handleDayPress}
       />
-    </KeyboardAvoidingView>
+
+      {isFormVisible ? (
+        <WeatherEntryModal
+          visible
+          title={editingEntry ? "Muokkaa merkintää" : "Uusi merkintä"}
+          selectedDate={dateISO}
+          onClose={closeForm}
+          onSave={editingEntry ? handleUpdateEntry : handleSaveEntries}
+          isSaving={isSaving}
+          allowAddAnother={!editingEntry}
+          submitLabel={editingEntry ? "Tallenna muutokset" : "Tallenna"}
+          timeMs={editingEntry?.createdAt}
+          initialEntries={editingEntry ? [entryToForm(editingEntry)] : undefined}
+        />
+      ) : null}
+    </ScreenBackground>
   );
 }
